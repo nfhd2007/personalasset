@@ -1,0 +1,171 @@
+# 个人资产 · 鸿蒙记账 App
+
+一个纯本地运行的记账应用，为 HarmonyOS 编写。所有数据只存在手机上的关系型数据库里，不联网、不上传、无账号体系。
+
+写它是因为市面上的记账 App 要么强制登录同步，要么广告塞满，要么把「导入支付宝/微信账单」做成付费功能。这个项目把这些都做了，且只给自己用。
+
+> 说明：仓库不含真实账务截图，因为截图里全是本人的余额、卡号尾号和消费记录。界面样式见下文的功能描述与代码。
+
+---
+
+## 功能
+
+- **记一笔**：金额、分类、账户、备注，支持支出/收入切换，首页卡片常驻
+- **账单导入**：解析支付宝 CSV、微信 XLSX，自动去重、自动分类
+- **OCR 识别**：从相册/文件/剪贴板取图，本机识别账单金额与商户，不经服务器
+- **账户体系**：银行卡、电子钱包、投资理财、定期存款等类型，支持负数负债
+- **净资产曲线**：按日快照，30 天 / 90 天 / 全部，区间最高最低、区间涨跌
+- **分类预算**：月度总预算 + 单分类额度，含年度预算与历史曲线
+- **周期账单**：房租、订阅等，到期提醒，一键生成流水
+- **收支分析**：环形占比图、分类排行、环比
+- **桌面卡片**：2×2 服务卡片，显示净资产与本月收支
+- **备份恢复**：JSON 全量导出、沙箱自动快照、从文件恢复
+- **自动记账**：粘贴/分享账单文本后自动解析入库
+
+---
+
+## 技术栈
+
+| 项 | 版本 |
+| --- | --- |
+| 语言 | ArkTS（TypeScript 超集） |
+| 平台 | HarmonyOS |
+| SDK | API 26（`targetSdkVersion` / `compatibleSdkVersion` 均为 26.0.0） |
+| IDE | DevEco Studio 26.0 |
+| 构建 | hvigor |
+| 存储 | `@ohos.data.relationalStore`（SQLite） |
+| 识别 | `@ohos.ai.ocr`（textRecognition，本机能力） |
+
+---
+
+## 目录结构
+
+```
+PersonalAsset/
+├── AppScope/                    # 应用级配置与图标
+│   ├── app.json5                # bundleName / versionCode / versionName / icon
+│   └── resources/base/media/    # 分层图标（background + foreground）
+├── entry/
+│   ├── module.json5             # ability、权限、卡片配置
+│   └── src/main/
+│       ├── ets/
+│       │   ├── data/            # 数据层
+│       │   │   ├── Schema.ets        # 建表语句与版本迁移
+│       │   │   ├── DBManager.ets     # 数据库单例、事务、偏好
+│       │   │   ├── Models.ets        # 实体定义
+│       │   │   ├── Importer.ets      # 导入调度与去重
+│       │   │   ├── AliBillParser.ets # 支付宝 CSV 解析
+│       │   │   ├── WxBillParser.ets  # 微信 XLSX 解析
+│       │   │   ├── XlsxReader.ets    # 轻量 xlsx 读取（无三方依赖）
+│       │   │   ├── AutoBook.ets      # 自动分类规则引擎
+│       │   │   ├── QuickCapture.ets  # 分享/粘贴入口
+│       │   │   ├── ShareInbox.ets    # 跨应用分享收件箱
+│       │   │   ├── Backup.ets        # 快照与恢复
+│       │   │   └── TextUtil.ets
+│       │   ├── pages/           # 页面
+│       │   │   ├── Index.ets         # 首页（净值、预算、记一笔、识别）
+│       │   │   ├── Txns.ets          # 流水列表（筛选、搜索）
+│       │   │   ├── TxnEdit.ets       # 新增/编辑
+│       │   │   ├── Assets.ets        # 资产总览与账户管理
+│       │   │   ├── NetWorth.ets      # 净值曲线
+│       │   │   ├── Analysis.ets      # 收支分析
+│       │   │   ├── Budget.ets        # 月度/年度预算
+│       │   │   ├── BudgetHistory.ets
+│       │   │   ├── Recurring.ets     # 周期账单
+│       │   │   ├── Import.ets        # 账单导入
+│       │   │   ├── AutoCapture.ets   # OCR 识别
+│       │   │   ├── AutoBook.ets      # 自动记账
+│       │   │   ├── AutoRules.ets
+│       │   │   ├── Transfer.ets      # 账户间转账
+│       │   │   ├── Backup.ets        # 备份与恢复
+│       │   │   ├── Manage.ets        # 分类/账户管理
+│       │   │   └── Review.ets
+│       │   ├── entryability/    # 主 Ability
+│       │   ├── entryformability/# 桌面卡片 Ability
+│       │   └── widget/pages/    # 卡片 UI
+│       └── resources/           # 字符串、图标、路由表
+├── build-profile.json5          # 产品配置（签名信息不在此）
+└── hvigorfile.ts
+```
+
+---
+
+## 数据模型
+
+SQLite，10 张表：
+
+| 表 | 作用 | 关键字段 |
+| --- | --- | --- |
+| `account` | 账户 | `name`、`type`、`balance`、`in_net_worth` |
+| `account_type` | 账户类型字典 | `name`、`builtin` |
+| `category` | 分类 | `name`、`kind`（支出/收入）、`budget` |
+| `txn` | 流水 | `amount`、`occurred_date`、`category_id`、`account_id`、`note`、`source` |
+| `transfer` | 账户间转账 | `from_account`、`to_account`、`amount` |
+| `snapshot` | 每日净值快照 | `date`、`net_worth` |
+| `balance_anchor` | 账户余额锚点 | `account_id`、`date`、`balance` |
+| `budget` | 预算 | `year`、`month`、`category_id`、`amount` |
+| `recurring` | 周期账单 | `title`、`amount`、`day_of_month`、`next_date` |
+| `pref` / `rule` / `auto_rule` | 偏好、分类规则、自动记账规则 | — |
+
+几个设计取舍：
+
+- **账户余额不靠累加算**，而是「锚点 + 锚点之后的流水」。这样手改余额不会让历史全乱，也为导入对账留了口子。
+- **转账不进 `txn`**，单开 `transfer` 表。它不计收入也不计支出，混进流水会污染分析。
+- **快照按天存**，曲线直接读表，不在渲染时遍历全量流水。
+
+---
+
+## 构建
+
+环境：DevEco Studio 26.0 + HarmonyOS SDK API 26。
+
+```bash
+# debug
+hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+
+# release（未签名）
+hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-daemon
+```
+
+产物在 `entry/build/default/outputs/default/`。
+
+### 关于签名
+
+仓库**不含**任何签名材料。你需要自己申请：
+
+1. 在 HarmonyOS 开发者中心创建 APP ID（包名自定，记得改 `AppScope/app.json5` 的 `bundleName`）
+2. 用 `keytool` 生成密钥库与 CSR，上传换发布证书
+3. 创建 Profile（自用选「指定设备发布」，上架选「发布」）
+4. 用 `hap-sign-tool` 签名：
+
+```bash
+java -jar hap-sign-tool.jar sign-app \
+  -keyAlias <别名> -signAlg SHA256withECDSA -mode localSign \
+  -appCertFile <证书.cer> -profileFile <Profile.p7b> \
+  -inFile <未签名.hap> -keystoreFile <密钥库.p12> \
+  -keyPwd <密码> -keystorePwd <密码> -outFile <签名后.hap>
+```
+
+注意：hvigor 的 `build-profile.json5` 不接受明文密码（会报 `00303116`，要求 32 位以上的加密串），只有 DevEco 图形界面能生成那串。命令行场景下不要写 `signingConfigs`，改用上面的工具单独签名。
+
+---
+
+## 踩过的坑（省你几天）
+
+1. **鸿蒙有两处图标**。`AppScope/app.json5` 的 `icon` 指分层图标（1024 前景+背景），`entry/module.json5` 里 Ability 的 `icon` 指 `startIcon`（152×152）。**这台机器的桌面只认 `startIcon`**，只改分层图标桌面纹丝不动，改 startIcon 立刻生效。两处都改才稳。
+2. **keytool 不认中文路径**。密钥库放 `D:\项目\签名\` 会报找不到文件，换英文目录。
+3. **`aa force-stop com.ohos.sceneboard` 会失败**（10106402，常驻进程），`kill -9` 也不行。改图标后桌面缓存只能重启手机清。
+4. **`uitest uiInput inputText` 无效**，要输入文字得用 `keyEvent` 或直接改数据。
+5. **`uitest uiInput keyEvent Back` 连按会退到后台**，导航用坐标点。
+6. **微信账单是 xlsx 不是 csv**，且表头前有若干说明行，解析要先定位真正的表头行。
+7. **支付宝 CSV 是 GBK 编码**，直接按 UTF-8 读会乱码。
+
+---
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。随便用、改、商用，保留版权声明即可。
+
+## 免责
+
+纯本地工具，不构成任何投资或理财建议。数据丢失风险自负，重要账务请自行备份。
