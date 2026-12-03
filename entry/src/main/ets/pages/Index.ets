@@ -38,6 +38,10 @@ struct Index {
   @State editText: string = '';
   // 校准输入框控制器：点开时全选旧值，直接输入新数字即可整体覆盖
   private calibCtrl: TextInputController = new TextInputController();
+  // 首页迷你曲线：Canvas 手绘，onReady 与数据到位后各重绘一次
+  private miniReady: boolean = false;
+  private miniSettings: RenderingContextSettings = new RenderingContextSettings(true);
+  private miniCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.miniSettings);
 
   @State topInset: number = 0;
   @State dataReady: boolean = false;
@@ -153,6 +157,7 @@ struct Index {
       (Date.now() - Number.parseInt(le, 10)) >= 7 * 86400000;
 
     this.dataReady = true;
+    this.drawMini();
   }
 
   money(cents: number): string {
@@ -397,26 +402,6 @@ struct Index {
     }
   }
 
-  /** 迷你曲线里单根柱子的高度（vp） */
-  miniBarH(cents: number): number {
-    let min = 0;
-    let max = 0;
-    for (let i = 0; i < this.netMini.length; i++) {
-      const v = this.netMini[i].netCents;
-      if (i === 0 || v < min) {
-        min = v;
-      }
-      if (i === 0 || v > max) {
-        max = v;
-      }
-    }
-    if (max <= min) {
-      return 14;
-    }
-    const ratio = (cents - min) / (max - min);
-    return 5 + ratio * 25;
-  }
-
   miniRising(): boolean {
     if (this.netMini.length < 2) {
       return true;
@@ -424,28 +409,74 @@ struct Index {
     return this.netMini[this.netMini.length - 1].netCents >= this.netMini[0].netCents;
   }
 
+  /**
+   * 首页迷你折线。
+   * 早先用 31 根空 Row 当柱子，实际渲染出来只有一条虚线，
+   * 改成 Canvas 直接画折线 + 浅色面积，跟净值页保持同一套画法。
+   */
+  drawMini(): void {
+    const c = this.miniCtx;
+    const w = this.miniCtx.width;
+    const h = this.miniCtx.height;
+    if (!this.miniReady || w <= 0 || h <= 0 || this.netMini.length < 2) {
+      return;
+    }
+    c.clearRect(0, 0, w, h);
+    let min = this.netMini[0].netCents;
+    let max = min;
+    for (let i = 1; i < this.netMini.length; i++) {
+      const v = this.netMini[i].netCents;
+      if (v < min) {
+        min = v;
+      }
+      if (v > max) {
+        max = v;
+      }
+    }
+    const span = max - min;
+    const padY = 3;
+    const usable = h - padY * 2;
+    const step = w / (this.netMini.length - 1);
+    const rising = this.miniRising();
+    const line = rising ? '#7FA8EC' : '#EE9AA0';
+    const fill = rising ? 'rgba(127,168,236,0.16)' : 'rgba(238,154,160,0.16)';
+
+    c.beginPath();
+    for (let i = 0; i < this.netMini.length; i++) {
+      const x = i * step;
+      const y = span <= 0 ? padY + usable / 2 :
+        padY + usable * (1 - (this.netMini[i].netCents - min) / span);
+      if (i === 0) {
+        c.moveTo(x, y);
+      } else {
+        c.lineTo(x, y);
+      }
+    }
+    c.strokeStyle = line;
+    c.lineWidth = 1.6;
+    c.lineJoin = 'round';
+    c.stroke();
+
+    // 沿折线补一层很淡的面积，让卡面不至于太空
+    c.lineTo(w, h);
+    c.lineTo(0, h);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  }
+
   @Builder
   miniChart() {
-    Row({ space: 2 }) {
-      ForEach(this.netMini, (p: NetPoint) => {
-        Column() {
-          Row()
-            .width('100%')
-            .height(this.miniBarH(p.netCents))
-            .borderRadius(1.5)
-            .backgroundColor(this.miniRising() ? '#9DBBF3' : '#F3AEB2')
-        }
-        .layoutWeight(1)
-        .height('100%')
-        .justifyContent(FlexAlign.End)
-      }, (p: NetPoint) => p.date)
-    }
-    .layoutWeight(1)
-    .height(30)
-    .alignItems(VerticalAlign.Bottom)
-    .onClick(() => {
-      this.getUIContext().getRouter().pushUrl({ url: 'pages/NetWorth' });
-    })
+    Canvas(this.miniCtx)
+      .layoutWeight(1)
+      .height(34)
+      .onReady(() => {
+        this.miniReady = true;
+        this.drawMini();
+      })
+      .onClick(() => {
+        this.getUIContext().getRouter().pushUrl({ url: 'pages/NetWorth' });
+      })
   }
 
   @Builder

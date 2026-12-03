@@ -98,12 +98,18 @@ struct BackupPage {
       const text = await BackupManager.buildText();
       const saved = await DBManager.getPref('backup_export_uri');
       if (saved !== '' && await this.uriStillOk(saved)) {
-        this.writeUri(saved, text);
-        await DBManager.setPref('last_export_at', Date.now().toString());
-        this.lastExport = Date.now();
-        this.message = '已覆盖更新：个人资产备份_latest.json';
-        this.getUIContext().getPromptAction().showToast({ message: '备份已更新' });
-        return;
+        // checkPersistentPermission 有时仍返回可用，但重装后实际 open 会失败，
+        // 这里必须再兜一层：写不进去就丢掉记住的位置，退回系统保存框。
+        try {
+          this.writeUri(saved, text);
+          await DBManager.setPref('last_export_at', Date.now().toString());
+          this.lastExport = Date.now();
+          this.message = '已覆盖更新：个人资产备份_latest.json';
+          this.getUIContext().getPromptAction().showToast({ message: '备份已更新' });
+          return;
+        } catch (writeErr) {
+          await DBManager.setPref('backup_export_uri', '');
+        }
       }
 
       const opt = new picker.DocumentSaveOptions();

@@ -4,7 +4,38 @@
 
 写它是因为市面上的记账 App 要么强制登录同步，要么广告塞满，要么把「导入支付宝/微信账单」做成付费功能。这个项目把这些都做了，且只给自己用。
 
-> 说明：仓库不含真实账务截图，因为截图里全是本人的余额、卡号尾号和消费记录。界面样式见下文的功能描述与代码。
+> 说明：下面所有截图都是用一份**编造的演示账本**（4 个账户、18 笔流水）跑出来的，卡号尾号、金额、商户全是假的。仓库里不含任何真实账务数据。
+
+---
+
+## 界面
+
+首页：净资产、30 天迷你曲线、本月收支、预算进度、账单识别、快速记账都在一屏。
+
+<p align="center">
+  <img src="docs/screenshots/01-home.jpg" width="228" />
+  <img src="docs/screenshots/02-txns.jpg" width="228" />
+  <img src="docs/screenshots/03-analysis.jpg" width="228" />
+</p>
+<p align="center">
+  <sub>首页 · 流水（筛选/搜索）· 收支分析（占比 + 环比）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/04-assets.jpg" width="228" />
+  <img src="docs/screenshots/05-networth.jpg" width="228" />
+  <img src="docs/screenshots/06-budget.jpg" width="228" />
+</p>
+<p align="center">
+  <sub>资产总览（资产负债分组）· 净值曲线（30/90/全部）· 分类预算（额度 + 上月对比）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/07-backup.jpg" width="228" />
+</p>
+<p align="center">
+  <sub>备份与恢复：一键覆盖、本机快照、从 JSON 恢复</sub>
+</p>
 
 ---
 
@@ -85,6 +116,7 @@ PersonalAsset/
 │       │   └── widget/pages/    # 卡片 UI
 │       └── resources/           # 字符串、图标、路由表
 ├── build-profile.json5          # 产品配置（签名信息不在此）
+├── docs/screenshots/            # 演示账本的界面截图
 └── hvigorfile.ts
 ```
 
