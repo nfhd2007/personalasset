@@ -1,0 +1,57 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        // 签名材料（.p12 / .cer / .p7b）不入库，见 signing/ 目录与 sign-release.ps1
+        // 本地真实密码写在 signing\签名信息.txt，此处的占位值不要提交真实内容
+        "material": {
+          "certpath": "<你的签名目录>/personalasset-release.cer",
+          "keyAlias": "personalasset",
+          "keyPassword": "__FILL_IN__",
+          "profile": "<你的签名目录>/personalasset-release.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "<你的签名目录>/personalasset.p12",
+          "storePassword": "__FILL_IN__"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "targetSdkVersion": "26.0.0",
+        "compatibleSdkVersion": "26.0.0",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug",
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

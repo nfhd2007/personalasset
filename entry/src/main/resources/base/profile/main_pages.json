@@ -1,0 +1,21 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/Import",
+    "pages/Review",
+    "pages/Backup",
+    "pages/Budget",
+    "pages/BudgetHistory",
+    "pages/Analysis",
+    "pages/Recurring",
+    "pages/NetWorth",
+    "pages/Assets",
+    "pages/Txns",
+    "pages/TxnEdit",
+    "pages/Manage",
+    "pages/Transfer",
+    "pages/AutoBook",
+    "pages/AutoRules",
+    "pages/AutoCapture"
+  ]
+}

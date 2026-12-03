@@ -1,0 +1,36 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "description"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "个人资产"
+    },
+    {
+      "name": "persist_reason",
+      "value": "记住备份文件的保存位置，方便一键覆盖更新"
+    },
+    {
+      "name": "internet_reason",
+      "value": "仅在你选择「云端模型」识别账单时，联网调用你自己配置的模型接口"
+    },
+    {
+      "name": "shortcut_autobook",
+      "value": "一键识别账单"
+    },
+    {
+      "name": "widget_display_name",
+      "value": "自动记账"
+    },
+    {
+      "name": "widget_desc",
+      "value": "点一下就能识别剪贴板或截图里的账单"
+    }
+  ]
+}

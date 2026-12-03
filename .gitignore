@@ -1,0 +1,26 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+
+# 签名材料：私钥、证书、密码，绝不能进仓库
+/signing/
+*.p12
+*.p7b
+*.csr
+*.cer
+签名信息.txt
+
+# 本地导出/临时文件
+*.hap
+*.app
+*.log
+/.preview

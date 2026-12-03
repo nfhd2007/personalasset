@@ -1,0 +1,19 @@
+{
+  "shortcuts": [
+    {
+      "shortcutId": "autobook",
+      "label": "$string:shortcut_autobook",
+      "icon": "$media:startIcon",
+      "wants": [
+        {
+          "bundleName": "com.xian.personalasset",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "target": "autobook"
+          }
+        }
+      ]
+    }
+  ]
+}
