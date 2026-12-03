@@ -149,6 +149,11 @@ SQLite，10 张表：
 
 ## 构建
 
+```bash
+git clone https://github.com/nfhd2007/personalasset.git
+cd personalasset
+```
+
 环境：DevEco Studio 26.0 + HarmonyOS SDK API 26。
 
 ```bash
