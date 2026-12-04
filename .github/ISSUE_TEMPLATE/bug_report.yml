@@ -1,0 +1,69 @@
+name: Bug 反馈
+description: 崩溃、功能出错、界面异常
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        谢谢反馈。项目只在 HarmonyOS 真机上验证过，没有设备和系统版本信息很难定位，请尽量把下面几项填全。
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 现象
+      description: 发生了什么，你期望的是什么
+      placeholder: 例：识别一笔账单时，收入被识别成了支出
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开首页
+        2. 点「识别一笔账单」→ 图片 → 文件
+        3. 选一张微信转账截图
+        4. 识别出的方向是「支出」
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号
+      placeholder: 华为 Mate 80 Pro
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 系统版本
+      description: 设置 → 关于手机 → 软件版本
+      placeholder: HarmonyOS 6.0.0 (API 26)
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: 应用版本
+      description: 首页「备份」页底部或安装包文件名
+      placeholder: 1.0.1
+    validations:
+      required: false
+  - type: dropdown
+    id: install
+    attributes:
+      label: 安装方式
+      options:
+        - 从 Releases 下载的 hap
+        - 自己编译的 debug 包
+        - 自己编译的 release 包
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图（可选）
+      description: 截图直接拖进来；日志可以用 hdc hilog 抓片段
+      render: shell
+    validations:
+      required: false

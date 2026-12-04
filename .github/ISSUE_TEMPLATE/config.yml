@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安装与使用说明
+    url: https://github.com/nfhd2007/personalasset#readme
+    about: 装不上、想自己编译、想确认数据是否上传，先看 README 的「下载安装」和「快速开始」
+  - name: 已知限制
+    url: https://github.com/nfhd2007/personalasset#已知限制
+    about: 有些边界是设计上就不做的（不联网、无账号、无云同步），提建议前可以对照一下

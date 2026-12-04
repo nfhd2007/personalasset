@@ -1,0 +1,31 @@
+name: 功能建议
+description: 想要的功能、想改的交互
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个项目刻意不联网、不加账号体系，所以「云同步」「多端登录」这类建议大概率不会被采纳。除此之外都欢迎。
+  - type: textarea
+    id: need
+    attributes:
+      label: 你想解决什么问题
+      description: 先说场景，再说功能，比直接描述界面更有说服力
+      placeholder: 例：每个月信用卡账单日固定，但现有周期账单只能按天/月重复，记不了「每月 5 号提醒还款」
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望的实现方式（可选）
+      placeholder: 例：周期账单里加一个「还款日」类型，到期前三天在首页提示
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 现在怎么凑合的（可选）
+      placeholder: 例：手动在日历里加提醒，容易漏
+    validations:
+      required: false

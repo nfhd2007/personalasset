@@ -1,5 +1,10 @@
 # 个人资产 · 鸿蒙记账 App
 
+![Release](https://img.shields.io/github/v/release/nfhd2007/personalasset?label=release)
+![Platform](https://img.shields.io/badge/platform-HarmonyOS-000000)
+![API](https://img.shields.io/badge/API-26-1f6feb)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 一个只跑在自己手机里的 HarmonyOS 记账应用。数据落在设备端的关系型数据库，不联网、不上传、没有账号，也没有广告和会员墙。
 
 做它的原因很具体：市面上顺手的记账 App，要么先让你注册登录再谈同步，要么开屏就是广告，要么把「导入支付宝/微信账单」圈进付费功能。账单导入本该是记账的基础，不该是收费项。于是按自己的用法写了一个：账单从官方导出文件导入，截图和聊天记录里的账单用本机 OCR 认，实在没有记录的场合手动记一笔。
@@ -7,6 +12,30 @@
 功能不多，但每条链路都跑得通：手动记账、账单导入与去重、OCR 识别、账户与净资产曲线、分类预算、周期账单、备份恢复。没有云，也就没有服务器成本和第二份数据副本——换手机靠导出的 JSON 文件搬。
 
 > 下面的截图跑在一份**编造的演示账本**上（4 个账户、18 笔流水），卡号尾号、金额、商户全是假的。仓库里不含任何真实账务数据。
+
+---
+
+## 下载安装
+
+不想编译、只想装上用：[Releases](https://github.com/nfhd2007/personalasset/releases) 里有签好名的 `personalasset-v1.0.1.hap`（约 860 KB）。
+
+HarmonyOS 不像 Android 那样允许双击 APK 侧载，安装包必须走调试通道，两步：
+
+1. 手机进开发者模式（「设置 → 关于手机」连点版本号七次），再到「系统和更新 → 开发人员选项」里打开「USB 调试」或「无线调试」
+2. 电脑上用 DevEco Studio 自带的 `hdc`（`sdk/default/openharmony/toolchains/` 下）安装：
+
+```bash
+# USB 连接
+hdc install -r personalasset-v1.0.1.hap
+
+# 无线调试：先连一次，手机屏幕上点「允许」
+hdc tconn <手机IP>:<端口>
+hdc install -r personalasset-v1.0.1.hap
+```
+
+实测环境：HarmonyOS 6.0（API 26）· 华为 Mate 80 Pro · `hdc install -r` 覆盖安装，原有账本数据完整保留。
+
+通用要求：`compatibleSdkVersion` 是 `26.0.0`，即需要 HarmonyOS 6.0 及以上的真机，更低的系统装不上；模拟器没做适配。
 
 ---
 
@@ -152,14 +181,22 @@ SQLite，10 张表：
 
 ---
 
-## 构建
+## 快速开始
+
+想跑源码，五分钟能起来：
+
+1. **装环境**：DevEco Studio 26.0，安装时勾上 HarmonyOS SDK API 26
+2. **拉代码**：
 
 ```bash
 git clone https://github.com/nfhd2007/personalasset.git
-cd personalasset
 ```
 
-环境：DevEco Studio 26.0 + HarmonyOS SDK API 26。
+3. **打开并同步**：DevEco Studio → Open → 选 `personalasset` 目录，等右下角 Sync 跑完
+4. **配签名**（装真机才需要）：File → Project Structure → Signing Configs，登录华为账号后勾选 `Automatically generate signature`，证书和 Profile 由 IDE 代申请
+5. **运行**：手机 USB 连电脑并授权调试，工具栏选 `entry` 和目标设备，点 Run
+
+不想用 IDE 也可以命令行出包（`hvigorw` 在 `DevEco Studio/tools/hvigor/bin/` 下）：
 
 ```bash
 # debug
