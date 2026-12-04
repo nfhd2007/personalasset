@@ -75,8 +75,12 @@ const NOISE_WORDS: string[] = ['完成', '返回', '账单详情', '全部账单
   '收款成功', '收款到账', '付款成功', '订单', '商品', '淘宝', '京东', '拼多多', '美团', '滴滴',
   '微信支付', '微信', '支付宝', '付款方'];
 
-const IN_WORDS: string[] = ['收款', '收入', '到账', '入账', '已收款', '退款', '已退款', '收到'];
+const IN_WORDS: string[] = ['收款', '收入', '到账', '入账', '已收款', '退款', '已退款', '收到',
+  '收钱', '转入', '进账', '红包', '返现', '报销', '工资', '提现到账', '零钱到账'];
 const OUT_WORDS: string[] = ['支付', '付款', '消费', '扣款', '支出', '实付', '已支付', '转出', '付款成功'];
+
+/** 字段标签行：其中的「付款/收款」是字段名，不是方向动作，打分前整行剔除 */
+const DIRECTION_TAG_LINE: RegExp = /(付款商家|收款商家|收款方式|付款方式|收款方|付款方|付款单号|收款单号|付款备注|收款备注|付款时间|收款时间|转账时间|交易时间|交易对方|商户|对方|备注|单号)/;
 
 export class AutoBook {
   // ==== 设置 ====
@@ -280,23 +284,30 @@ export class AutoBook {
     return -1;
   }
 
-  /** 方向：先看金额前面的正负号，再看关键词，默认支出 */
+  /** 方向：先看金额正负号（+/-，不要求紧贴 ¥），再在剔除字段标签行后的文本里按动作词打分；判不出默认支出 */
   static findDirection(text: string): string {
-    if (/[-−]\s*¥/.test(text) || /¥\s*-/.test(text)) {
-      return Direction.OUT;
-    }
-    if (/[+]\s*¥/.test(text)) {
+    // 1) 金额自带正负号是最强信号：+ 前缀 → 收入，- / − 前缀 → 支出（兼容 ¥+1.00、+1.00、-1.00 元）
+    if (/¥\s*[+]|[+]\s*(?:¥|￥)?\s*[0-9]+\.[0-9]{1,2}/.test(text)) {
       return Direction.IN;
     }
+    if (/¥\s*[-−]|[-−]\s*(?:¥|￥)?\s*[0-9]+\.[0-9]{1,2}/.test(text)) {
+      return Direction.OUT;
+    }
+
+    // 2) 剔除字段标签行：「付款商家 / 收款方式 / 付款单号 / 付款备注 …」里的付款收款是字段名，不算动作
+    const kept = text.split('\n')
+      .filter(line => !DIRECTION_TAG_LINE.test(line))
+      .join('\n');
+
     let inScore = 0;
     let outScore = 0;
     for (let i = 0; i < IN_WORDS.length; i++) {
-      if (text.indexOf(IN_WORDS[i]) >= 0) {
+      if (kept.indexOf(IN_WORDS[i]) >= 0) {
         inScore++;
       }
     }
     for (let i = 0; i < OUT_WORDS.length; i++) {
-      if (text.indexOf(OUT_WORDS[i]) >= 0) {
+      if (kept.indexOf(OUT_WORDS[i]) >= 0) {
         outScore++;
       }
     }
