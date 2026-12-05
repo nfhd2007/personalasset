@@ -44,25 +44,25 @@ hdc install -r personalasset-v1.0.1.hap
 首页：净资产、30 天迷你曲线、本月收支、预算进度、账单识别、快速记账都在一屏。
 
 <p align="center">
-  <img src="docs/screenshots/01-home.jpg" width="228" />
-  <img src="docs/screenshots/02-txns.jpg" width="228" />
-  <img src="docs/screenshots/03-analysis.jpg" width="228" />
+  <img src="https://cdn.jsdelivr.net/gh/nfhd2007/personalasset@main/docs/screenshots/01-home.jpg" width="228" />
+  <img src="https://cdn.jsdelivr.net/gh/nfhd2007/personalasset@main/docs/screenshots/02-txns.jpg" width="228" />
+  <img src="https://cdn.jsdelivr.net/gh/nfhd2007/personalasset@main/docs/screenshots/03-analysis.jpg" width="228" />
 </p>
 <p align="center">
   <sub>首页 · 流水（筛选/搜索）· 收支分析（占比 + 环比）</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/04-assets.jpg" width="228" />
-  <img src="docs/screenshots/05-networth.jpg" width="228" />
-  <img src="docs/screenshots/06-budget.jpg" width="228" />
+  <img src="https://cdn.jsdelivr.net/gh/nfhd2007/personalasset@main/docs/screenshots/04-assets.jpg" width="228" />
+  <img src="https://cdn.jsdelivr.net/gh/nfhd2007/personalasset@main/docs/screenshots/05-networth.jpg" width="228" />
+  <img src="https://cdn.jsdelivr.net/gh/nfhd2007/personalasset@main/docs/screenshots/06-budget.jpg" width="228" />
 </p>
 <p align="center">
   <sub>资产总览（资产负债分组）· 净值曲线（30/90/全部）· 分类预算（额度 + 上月对比）</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/07-backup.jpg" width="228" />
+  <img src="https://cdn.jsdelivr.net/gh/nfhd2007/personalasset@main/docs/screenshots/07-backup.jpg" width="228" />
 </p>
 <p align="center">
   <sub>备份与恢复：一键覆盖、本机快照、从 JSON 恢复</sub>
@@ -245,6 +245,7 @@ java -jar hap-sign-tool.jar sign-app \
 
 这些是明确没做到或做不好的地方，用之前先看清楚。
 
+- **默认不联网，但声明了网络权限**。`module.json5` 保留了 `ohos.permission.INTERNET`，对应一个可选的云端解析接口——只有在「识别」设置里手动填了接口地址和密钥并切到云端引擎才会发请求。不动这个开关，识别全程走系统本机 OCR，不产生任何网络流量。不放心可以把这条权限删掉重新编译。
 - **没有云同步**。换手机、卸载重装，只能靠事先导出的 JSON 备份手动恢复。卸载前没备份，数据就没了。
 - **去重是精确匹配**。优先用订单号；没有订单号的账单按「来源 + 时间 + 金额 + 对方 + 说明」比对。所以两种情况会误判：同一天同一秒、金额对方都相同的两笔真实消费会被当成重复跳过；改过备注的旧记录重新导入会变成两条。
 - **OCR 识别率不稳定**。依赖系统 `textRecognition`，打印小票好使，手写、褶皱、截图压缩过的图明显掉链子。识别出来的金额**一律需要人工确认**，不要闭眼保存。
