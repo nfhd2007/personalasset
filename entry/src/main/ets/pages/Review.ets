@@ -10,7 +10,7 @@ import { CategoryRow, Direction } from '../data/Models';
 @Entry
 @Component
 struct ReviewPage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State groups: PendingGroup[] = [];
   @State pending: number = 0;
   @State categories: CategoryRow[] = [];

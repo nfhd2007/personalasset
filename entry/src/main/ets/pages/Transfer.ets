@@ -10,7 +10,7 @@ import { DBManager } from '../data/DBManager';
 @Entry
 @Component
 struct Transfer {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State accounts: AccountRow[] = [];
   @State history: TransferRow[] = [];
   @State fromIndex: number = 0;

@@ -15,7 +15,7 @@ const TYPE_COLORS: string[] = ['#2563EB', '#12A150', '#E5A100', '#7C3AED', '#0EA
 @Entry
 @Component
 struct Manage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State tab: number = 0;
   @State accounts: AccountStat[] = [];
   @State cats: CategoryStat[] = [];

@@ -10,7 +10,7 @@ import { AccountRow, CategoryRow } from '../data/Models';
 @Entry
 @Component
 struct RecurringPage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State items: RecurringRow[] = [];
   @State cats: CategoryRow[] = [];
   @State accs: AccountRow[] = [];

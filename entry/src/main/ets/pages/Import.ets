@@ -12,7 +12,7 @@ import { ParsedTxn, Direction, TxnSource } from '../data/Models';
 @Entry
 @Component
 struct ImportPage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State parsed: ParsedTxn[] = [];
   @State sourceLabel: string = '';
   @State busy: boolean = false;

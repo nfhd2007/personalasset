@@ -34,7 +34,7 @@ interface AssetGroup {
 @Entry
 @Component
 struct AssetsPage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State netCents: number = 0;
   @State assetsCents: number = 0;
   @State liabCents: number = 0;

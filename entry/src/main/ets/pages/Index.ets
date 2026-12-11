@@ -24,7 +24,7 @@ struct Index {
   @State budgetStyle: string = 'fill';
   @State backupNeedsExport: boolean = false;
   // 金额隐身：全局开关，存在 AppStorage 里，各页面共用一个值
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
 
   // 录入区状态
   @State entryDirection: string = Direction.OUT;
@@ -115,9 +115,6 @@ struct Index {
   async loadAll(): Promise<void> {
     const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
     await DBManager.init(ctx);
-    // 金额隐身开关：沿用上次的选择（存在 pref 表，跟随备份走）
-    const hidePref: string = await DBManager.getPref('hide_amount');
-    this.hideAmount = hidePref === '1';
     const summary: MonthSummary = await DBManager.monthSummary(this.period);
     this.incomeCents = summary.incomeCents;
     this.expenseCents = summary.expenseCents;
@@ -542,7 +539,6 @@ struct Index {
           .padding({ left: 8, right: 2, top: 4, bottom: 4 })
           .onClick(() => {
             this.hideAmount = !this.hideAmount;
-            DBManager.setPref('hide_amount', this.hideAmount ? '1' : '0');
           })
       }
       .width('100%')

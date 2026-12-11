@@ -11,7 +11,7 @@ import { DBManager, NetPoint, NetSeries } from '../data/DBManager';
 @Entry
 @Component
 struct NetWorth {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State points: NetPoint[] = [];
   @State incomeCents: number = 0;
   @State expenseCents: number = 0;

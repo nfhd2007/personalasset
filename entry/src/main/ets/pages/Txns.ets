@@ -9,7 +9,7 @@ import { DBManager, MonthBucket, TxnQueryResult } from '../data/DBManager';
 @Entry
 @Component
 struct Txns {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State items: TxnView[] = [];
   @State months: MonthBucket[] = [];
   @State month: string = '';

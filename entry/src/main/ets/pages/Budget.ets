@@ -9,7 +9,7 @@ import { DBManager, BudgetOverview, CategoryBudget, YearBudgetOverview } from '.
 @Entry
 @Component
 struct BudgetPage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State totalLimit: number = 0;
   @State totalSpent: number = 0;
   @State uncategorized: number = 0;

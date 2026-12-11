@@ -10,7 +10,7 @@ import { DBManager, MonthBudgetStat, CategoryBudget } from '../data/DBManager';
 @Entry
 @Component
 struct BudgetHistoryPage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State stats: MonthBudgetStat[] = [];
   @State chartH: number = 190;
   @State topInset: number = 0;

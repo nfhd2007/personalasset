@@ -32,7 +32,7 @@ const PALETTE: string[] = [
 @Entry
 @Component
 struct AnalysisPage {
-  @StorageLink('hideAmount') hideAmount: boolean = false;
+  @StorageLink('hideAmount') hideAmount: boolean = true;
   @State period: string = '';
   @State slices: SliceItem[] = [];
   @State deltas: DeltaItem[] = [];
