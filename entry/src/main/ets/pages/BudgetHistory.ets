@@ -10,6 +10,7 @@ import { DBManager, MonthBudgetStat, CategoryBudget } from '../data/DBManager';
 @Entry
 @Component
 struct BudgetHistoryPage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State stats: MonthBudgetStat[] = [];
   @State chartH: number = 190;
   @State topInset: number = 0;
@@ -46,6 +47,9 @@ struct BudgetHistoryPage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const abs = Math.abs(cents);
     const yuan = Math.floor(abs / 100);

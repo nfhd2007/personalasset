@@ -10,6 +10,7 @@ import { DBManager } from '../data/DBManager';
 @Entry
 @Component
 struct Transfer {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State accounts: AccountRow[] = [];
   @State history: TransferRow[] = [];
   @State fromIndex: number = 0;
@@ -58,6 +59,9 @@ struct Transfer {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const v = Math.abs(cents);
     return `${sign}¥${(v / 100).toFixed(2)}`;

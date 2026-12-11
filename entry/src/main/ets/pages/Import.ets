@@ -12,6 +12,7 @@ import { ParsedTxn, Direction, TxnSource } from '../data/Models';
 @Entry
 @Component
 struct ImportPage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State parsed: ParsedTxn[] = [];
   @State sourceLabel: string = '';
   @State busy: boolean = false;
@@ -24,6 +25,9 @@ struct ImportPage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const yuan = Math.floor(cents / 100);
     const fen = (cents % 100).toString().padStart(2, '0');
     return `¥${yuan}.${fen}`;

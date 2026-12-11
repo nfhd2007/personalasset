@@ -11,6 +11,7 @@ import { DBManager, NetPoint, NetSeries } from '../data/DBManager';
 @Entry
 @Component
 struct NetWorth {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State points: NetPoint[] = [];
   @State incomeCents: number = 0;
   @State expenseCents: number = 0;
@@ -82,6 +83,9 @@ struct NetWorth {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const abs = Math.abs(cents);
     const yuan = Math.floor(abs / 100);

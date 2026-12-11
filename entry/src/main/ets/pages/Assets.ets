@@ -34,6 +34,7 @@ interface AssetGroup {
 @Entry
 @Component
 struct AssetsPage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State netCents: number = 0;
   @State assetsCents: number = 0;
   @State liabCents: number = 0;
@@ -198,6 +199,9 @@ struct AssetsPage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const abs = Math.abs(cents);
     const yuan = Math.floor(abs / 100);

@@ -10,6 +10,7 @@ import { CategoryRow, Direction } from '../data/Models';
 @Entry
 @Component
 struct ReviewPage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State groups: PendingGroup[] = [];
   @State pending: number = 0;
   @State categories: CategoryRow[] = [];
@@ -43,6 +44,9 @@ struct ReviewPage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const yuan = Math.floor(cents / 100);
     const fen = (cents % 100).toString().padStart(2, '0');
     return `¥${yuan}.${fen}`;

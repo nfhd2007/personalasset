@@ -15,6 +15,7 @@ const TYPE_COLORS: string[] = ['#2563EB', '#12A150', '#E5A100', '#7C3AED', '#0EA
 @Entry
 @Component
 struct Manage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State tab: number = 0;
   @State accounts: AccountStat[] = [];
   @State cats: CategoryStat[] = [];
@@ -91,6 +92,9 @@ struct Manage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const v = Math.abs(cents);
     return `${sign}¥${(v / 100).toFixed(2)}`;

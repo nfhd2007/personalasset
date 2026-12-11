@@ -9,6 +9,7 @@ import { DBManager, MonthBucket, TxnQueryResult } from '../data/DBManager';
 @Entry
 @Component
 struct Txns {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State items: TxnView[] = [];
   @State months: MonthBucket[] = [];
   @State month: string = '';
@@ -98,6 +99,9 @@ struct Txns {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const abs = Math.abs(cents);
     const yuan = Math.floor(abs / 100);

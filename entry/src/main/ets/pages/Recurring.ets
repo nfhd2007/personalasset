@@ -10,6 +10,7 @@ import { AccountRow, CategoryRow } from '../data/Models';
 @Entry
 @Component
 struct RecurringPage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State items: RecurringRow[] = [];
   @State cats: CategoryRow[] = [];
   @State accs: AccountRow[] = [];
@@ -74,6 +75,9 @@ struct RecurringPage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const yuan = Math.floor(cents / 100);
     const fen = (cents % 100).toString().padStart(2, '0');
     return `¥${yuan}.${fen}`;

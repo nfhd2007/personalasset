@@ -9,6 +9,7 @@ import { DBManager, BudgetOverview, CategoryBudget, YearBudgetOverview } from '.
 @Entry
 @Component
 struct BudgetPage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State totalLimit: number = 0;
   @State totalSpent: number = 0;
   @State uncategorized: number = 0;
@@ -157,6 +158,9 @@ struct BudgetPage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const abs = Math.abs(cents);
     const yuan = Math.floor(abs / 100);

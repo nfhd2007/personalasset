@@ -32,6 +32,7 @@ const PALETTE: string[] = [
 @Entry
 @Component
 struct AnalysisPage {
+  @StorageLink('hideAmount') hideAmount: boolean = false;
   @State period: string = '';
   @State slices: SliceItem[] = [];
   @State deltas: DeltaItem[] = [];
@@ -149,6 +150,9 @@ struct AnalysisPage {
   }
 
   money(cents: number): string {
+    if (this.hideAmount) {
+      return '***';
+    }
     const sign = cents < 0 ? '-' : '';
     const abs = Math.abs(cents);
     const yuan = Math.floor(abs / 100);
