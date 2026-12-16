@@ -1075,9 +1075,14 @@ struct Manage {
           .fontWeight(FontWeight.Medium)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
-        Text('')
-          .fontSize(15)
+        Text('查重 ›')
+          .fontSize(14)
+          .fontColor('#2563EB')
           .width(56)
+          .textAlign(TextAlign.End)
+          .onClick(() => {
+            this.getUIContext().getRouter().pushUrl({ url: 'pages/DupClean' });
+          })
       }
       .width('100%')
       .height(48)

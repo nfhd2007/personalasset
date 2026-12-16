@@ -16,6 +16,7 @@
     "pages/Transfer",
     "pages/AutoBook",
     "pages/AutoRules",
-    "pages/AutoCapture"
+    "pages/AutoCapture",
+    "pages/DupClean"
   ]
 }

@@ -877,7 +877,10 @@ export class DBManager {
     }
   }
 
-  /** 删一笔流水；手动记的同步把余额退回去 */
+  /**
+   * 删一笔流水，并把它当初加在余额上的那笔退回去。
+   * 只有 TRANSFER_FEE 不动余额——手续费的余额在转账时已经扣过了。
+   */
   static async deleteTxn(id: number): Promise<void> {
     const store = DBManager.getStore();
     let oldDir: string = '';
@@ -894,9 +897,271 @@ export class DBManager {
     }
     rs.close();
     await store.executeSql('DELETE FROM txn WHERE id=?', [id]);
-    if (oldSource === 'MANUAL' || oldSource === 'AUTO' || oldSource === 'RECURRING') {
+    if (oldSource !== 'TRANSFER_FEE' && oldAcc > 0 && oldAmount > 0) {
       await DBManager.applyToBalance(oldAcc, oldDir, -oldAmount);
     }
+  }
+
+  // ==== 查重清理：扫出历史重复，确认后合并 ====
+
+  /** 扫描所有流水，按「同账户 + 同方向 + 同金额 + 时间贴近」找出疑似重复 */
+  static async dupScan(windowMs: number = 180000): Promise<DupScan> {
+    const store = DBManager.getStore();
+    const rs = await store.querySql(
+      `SELECT t.id,t.occurred_at,t.occurred_date,t.direction,t.amount_cents,
+              IFNULL(t.account_id,0) AS acc_id,t.source,t.peer,t.note,
+              IFNULL(c.name,'待归类') AS cat_name, IFNULL(a.name,'') AS acc_name
+         FROM txn t
+         LEFT JOIN category c ON c.id = t.category_id
+         LEFT JOIN account a ON a.id = t.account_id
+        WHERE t.amount_cents > 0
+        ORDER BY t.account_id ASC, t.direction ASC, t.amount_cents ASC, t.occurred_at ASC`);
+    const rows: DupScanRow[] = [];
+    while (rs.goToNextRow()) {
+      const row: DupScanRow = {
+        id: rs.getLong(rs.getColumnIndex('id')),
+        at: rs.getLong(rs.getColumnIndex('occurred_at')),
+        date: rs.getString(rs.getColumnIndex('occurred_date')),
+        direction: rs.getString(rs.getColumnIndex('direction')),
+        amountCents: rs.getLong(rs.getColumnIndex('amount_cents')),
+        accId: rs.getLong(rs.getColumnIndex('acc_id')),
+        source: rs.getString(rs.getColumnIndex('source')),
+        peer: rs.getString(rs.getColumnIndex('peer')),
+        note: rs.getString(rs.getColumnIndex('note')),
+        catName: rs.getString(rs.getColumnIndex('cat_name')),
+        accName: rs.getString(rs.getColumnIndex('acc_name'))
+      };
+      rows.push(row);
+    }
+    rs.close();
+
+    const groups: DupGroup[] = [];
+    let i = 0;
+    while (i < rows.length) {
+      const head = rows[i];
+      let j = i + 1;
+      while (j < rows.length
+        && rows[j].accId === head.accId
+        && rows[j].direction === head.direction
+        && rows[j].amountCents === head.amountCents
+        && rows[j].date === head.date) {
+        j++;
+      }
+      const bucket: DupScanRow[] = rows.slice(i, j);
+      i = j;
+      if (bucket.length < 2) {
+        continue;
+      }
+
+      // 一、紧挨着的（默认 3 分钟内）：高置信，直接建议合并
+      const used: boolean[] = [];
+      for (let z = 0; z < bucket.length; z++) {
+        used.push(false);
+      }
+      let k = 0;
+      while (k < bucket.length) {
+        let m = k + 1;
+        while (m < bucket.length && bucket[m].at - bucket[m - 1].at <= windowMs) {
+          m++;
+        }
+        if (m - k >= 2) {
+          const run: DupScanRow[] = bucket.slice(k, m);
+          groups.push(DBManager.buildDupGroup(run, 'strict', head));
+          for (let z = k; z < m; z++) {
+            used[z] = true;
+          }
+        }
+        k = m;
+      }
+
+      // 二、同一天里来源不同的（手动/识别 与 账单）：可能重复，逐组让人确认
+      const left: DupScanRow[] = [];
+      for (let z = 0; z < bucket.length; z++) {
+        if (!used[z]) {
+          left.push(bucket[z]);
+        }
+      }
+      if (left.length >= 2 && head.accId > 0) {
+        let hasManual = false;
+        let hasBill = false;
+        for (let z = 0; z < left.length; z++) {
+          if (DBManager.isManualLike(left[z].source)) {
+            hasManual = true;
+          } else if (left[z].source !== 'TRANSFER_FEE') {
+            hasBill = true;
+          }
+        }
+        if (hasManual && hasBill) {
+          groups.push(DBManager.buildDupGroup(left, 'day', head));
+        }
+      }
+    }
+
+    groups.sort((a: DupGroup, b: DupGroup) => {
+      if (a.kind !== b.kind) {
+        return a.kind === 'strict' ? -1 : 1;
+      }
+      return b.sortAt - a.sortAt;
+    });
+
+    let strict = 0;
+    let day = 0;
+    for (let z = 0; z < groups.length; z++) {
+      if (groups[z].kind === 'strict') {
+        strict++;
+      } else {
+        day++;
+      }
+    }
+    return { strict: strict, day: day, groups: groups };
+  }
+
+  private static buildDupGroup(run: DupScanRow[], kind: string, head: DupScanRow): DupGroup {
+    const items: DupItem[] = [];
+    let keepId = 0;
+    for (let z = 0; z < run.length; z++) {
+      const r = run[z];
+      if (keepId === 0 && DBManager.isManualLike(r.source)) {
+        keepId = r.id;
+      }
+      items.push({
+        id: r.id,
+        occurredAt: r.at,
+        clock: DBManager.clockOf(r.at),
+        sourceLabel: DBManager.sourceLabelOf(r.source),
+        source: r.source,
+        manualLike: DBManager.isManualLike(r.source),
+        catName: r.catName,
+        peer: r.peer !== '' ? r.peer : r.note,
+        note: r.note,
+        keep: false
+      });
+    }
+    if (keepId === 0) {
+      keepId = run[0].id;
+    }
+    for (let z = 0; z < items.length; z++) {
+      items[z].keep = items[z].id === keepId;
+    }
+    const first = run[0].at;
+    const last = run[run.length - 1].at;
+    const spanMin = Math.floor((last - first) / 60000);
+    const spanSec = Math.floor(((last - first) % 60000) / 1000);
+    const spanText = kind === 'strict'
+      ? `${DBManager.clockOf(first)} – ${DBManager.clockOf(last)}，差 ${spanMin} 分 ${spanSec} 秒`
+      : `${run.length} 笔同额、来源不同`;
+    return {
+      key: `${head.accId}|${head.direction}|${head.amountCents}|${head.date}|${kind}|${run[0].id}`,
+      kind: kind,
+      amountCents: head.amountCents,
+      direction: head.direction,
+      accountName: head.accName !== '' ? head.accName : '未指定账户',
+      dateLabel: head.date,
+      spanText: spanText,
+      sortAt: last,
+      items: items,
+      keepId: keepId
+    };
+  }
+
+  /** 合并一组：留下 keepId，其余删掉并把余额退回去；单号/备注/分类顺手回填到留下的那条 */
+  static async mergeDup(keepId: number, dropIds: number[]): Promise<number> {
+    if (dropIds.length === 0 || keepId <= 0) {
+      return 0;
+    }
+    const store = DBManager.getStore();
+    await store.beginTransaction();
+    try {
+      let n = 0;
+      for (let i = 0; i < dropIds.length; i++) {
+        const id = dropIds[i];
+        if (id === keepId) {
+          continue;
+        }
+        let dir: string = '';
+        let amount: number = 0;
+        let acc: number = 0;
+        let source: string = '';
+        let orderNo: string = '';
+        let merchantNo: string = '';
+        let statusRaw: string = '';
+        let note: string = '';
+        let catId: number = 0;
+        const rs = await store.querySql(
+          `SELECT direction,amount_cents,IFNULL(account_id,0) AS acc_id,source,
+                  order_no,merchant_no,status_raw,note,IFNULL(category_id,0) AS cat_id
+             FROM txn WHERE id=?`, [id]);
+        if (rs.goToFirstRow()) {
+          dir = rs.getString(rs.getColumnIndex('direction'));
+          amount = rs.getLong(rs.getColumnIndex('amount_cents'));
+          acc = rs.getLong(rs.getColumnIndex('acc_id'));
+          source = rs.getString(rs.getColumnIndex('source'));
+          orderNo = rs.getString(rs.getColumnIndex('order_no'));
+          merchantNo = rs.getString(rs.getColumnIndex('merchant_no'));
+          statusRaw = rs.getString(rs.getColumnIndex('status_raw'));
+          note = rs.getString(rs.getColumnIndex('note'));
+          catId = rs.getLong(rs.getColumnIndex('cat_id'));
+        }
+        rs.close();
+        if (acc === 0) {
+          continue;
+        }
+        if (source !== 'TRANSFER_FEE' && amount > 0) {
+          await DBManager.applyToBalance(acc, dir, -amount);
+        }
+        await store.executeSql('DELETE FROM txn WHERE id=?', [id]);
+        await store.executeSql(
+          `UPDATE txn SET
+              order_no = CASE WHEN order_no IS NULL OR order_no='' THEN ? ELSE order_no END,
+              merchant_no = CASE WHEN merchant_no IS NULL OR merchant_no='' THEN ? ELSE merchant_no END,
+              status_raw = CASE WHEN status_raw IS NULL OR status_raw='' THEN ? ELSE status_raw END,
+              note = CASE WHEN note IS NULL OR note='' THEN ? ELSE note END,
+              category_id = CASE WHEN category_id IS NULL THEN ? ELSE category_id END
+            WHERE id=?`,
+          [orderNo, merchantNo, statusRaw, note, catId > 0 ? catId : null, keepId]);
+        n++;
+      }
+      await store.commit();
+      return n;
+    } catch (err) {
+      await store.rollBack();
+      throw err as Error;
+    }
+  }
+
+  static isManualLike(source: string): boolean {
+    return source === 'MANUAL' || source === 'AUTO' || source === 'RECURRING';
+  }
+
+  static sourceLabelOf(source: string): string {
+    if (source === 'MANUAL') {
+      return '手动';
+    }
+    if (source === 'AUTO') {
+      return '识别';
+    }
+    if (source === 'RECURRING') {
+      return '周期';
+    }
+    if (source === 'ALIPAY') {
+      return '支付宝账单';
+    }
+    if (source === 'WECHAT') {
+      return '微信账单';
+    }
+    if (source === 'TRANSFER_FEE') {
+      return '转账手续费';
+    }
+    return source;
+  }
+
+  /** HH:mm:ss */
+  static clockOf(at: number): string {
+    const d = new Date(at);
+    const h = d.getHours().toString().padStart(2, '0');
+    const m = d.getMinutes().toString().padStart(2, '0');
+    const s = d.getSeconds().toString().padStart(2, '0');
+    return `${h}:${m}:${s}`;
   }
 
   // ==== 账户 / 分类 自定义（新增 / 改名 / 删除）====
@@ -2137,6 +2402,56 @@ export interface PendingGroup {
   count: number;
   amountCents: number;
   lastDate: string;
+}
+
+/** 查重扫描内部用的一行 */
+interface DupScanRow {
+  id: number;
+  at: number;
+  date: string;
+  direction: string;
+  amountCents: number;
+  accId: number;
+  source: string;
+  peer: string;
+  note: string;
+  catName: string;
+  accName: string;
+}
+
+/** 一组疑似重复里的一条流水 */
+export interface DupItem {
+  id: number;
+  occurredAt: number;
+  clock: string;
+  sourceLabel: string;
+  source: string;
+  manualLike: boolean;
+  catName: string;
+  peer: string;
+  note: string;
+  keep: boolean;
+}
+
+/** 一组疑似重复 */
+export interface DupGroup {
+  key: string;
+  kind: string;          // strict=时间贴得很近；day=同日同额但来源不同
+  amountCents: number;
+  direction: string;
+  accountName: string;
+  dateLabel: string;
+  spanText: string;
+  sortAt: number;
+  items: DupItem[];
+  keepId: number;
+}
+
+/** 一次扫描的结果 */
+export interface DupScan {
+  strict: number;
+  day: number;
+  groups: DupGroup[];
 }
 
 /** 单个分类的预算情况 */
