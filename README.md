@@ -17,7 +17,7 @@
 
 ## 下载安装
 
-不想编译、只想装上用：[Releases](https://github.com/nfhd2007/personalasset/releases) 里有签好名的 `personalasset-v1.0.1.hap`（约 860 KB）。
+不想编译、只想装上用：[Releases](https://github.com/nfhd2007/personalasset/releases) 里有签好名的 `personalasset-v1.0.2.hap`（约 872 KB）。
 
 HarmonyOS 不像 Android 那样允许双击 APK 侧载，安装包必须走调试通道，两步：
 
@@ -26,11 +26,11 @@ HarmonyOS 不像 Android 那样允许双击 APK 侧载，安装包必须走调�
 
 ```bash
 # USB 连接
-hdc install -r personalasset-v1.0.1.hap
+hdc install -r personalasset-v1.0.2.hap
 
 # 无线调试：先连一次，手机屏幕上点「允许」
 hdc tconn <手机IP>:<端口>
-hdc install -r personalasset-v1.0.1.hap
+hdc install -r personalasset-v1.0.2.hap
 ```
 
 实测环境：HarmonyOS 6.0（API 26）· 华为 Mate 80 Pro · `hdc install -r` 覆盖安装，原有账本数据完整保留。
@@ -289,3 +289,4 @@ MIT，见 [LICENSE](LICENSE)。随便用、改、商用，保留版权声明即�
 ## 免责
 
 纯本地工具，不构成任何投资或理财建议。数据丢失风险自负，重要账务请自行备份。
+
