@@ -41,6 +41,7 @@ struct AutoCapturePage {
   @State message: string = '';
 
   private imageUri: string = '';
+  private shotKey: string = '';
   private parsedAt: number = 0;
   private scroller: Scroller = new Scroller();
 
@@ -58,6 +59,7 @@ struct AutoCapturePage {
       const t = p['text'];
       const u = p['imageUri'];
       const m = p['mode'];
+      const k = p['shotKey'];
       if (t !== undefined && t !== null) {
         text = String(t);
       }
@@ -67,12 +69,24 @@ struct AutoCapturePage {
       if (m !== undefined && m !== null) {
         mode = String(m);
       }
+      if (k !== undefined && k !== null) {
+        this.shotKey = String(k);
+      }
     }
     this.rawText = text;
     this.dateStr = DBManager.formatDate(Date.now());
     if (mode === 'auto') {
       // 桌面卡片/快捷方式进来：先读剪贴板，没有就让用户选截图
       this.readClipboard();
+      return;
+    }
+    if (mode === 'fast') {
+      // 极速记账点进来：文字已经在参数里，直接认
+      if (text.trim() === '') {
+        this.message = '这张截图没带文字进来，回上一页重新扫一次';
+        return;
+      }
+      this.init(text);
       return;
     }
     // 从 ShareAbility 直接进来时没有路由参数，内容在 ShareInbox 里（可能还在解析）
@@ -359,6 +373,9 @@ struct AutoCapturePage {
         return;
       }
       this.saved = true;
+      if (this.shotKey !== '') {
+        await DBManager.markShotUsed(this.shotKey, 1);
+      }
       this.getUIContext().getPromptAction().showToast({ message: '已记一笔' });
       setTimeout(() => {
         this.goBack();

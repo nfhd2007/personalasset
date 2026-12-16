@@ -61,6 +61,13 @@ export const CREATE_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_txn_cat ON txn(category_id)`,
   `CREATE INDEX IF NOT EXISTS idx_txn_account ON txn(account_id)`,
 
+  // 极速记账用过哪些截图：同一张截图不会被认第二次
+  `CREATE TABLE IF NOT EXISTS shot_used (
+    key TEXT PRIMARY KEY,
+    used_at INTEGER NOT NULL,
+    txn_id INTEGER NOT NULL DEFAULT 0
+  )`,
+
   `CREATE TABLE IF NOT EXISTS transfer (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     occurred_at INTEGER NOT NULL,

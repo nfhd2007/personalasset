@@ -260,8 +260,26 @@ export class DBManager {
     );
   }
 
-  /** 还没归类的笔数 */
-  static async pendingCount(): Promise<number> {
+  // ==== 极速记账：截图用过的标记 ====
+
+  /** 这张截图是不是已经认过了 */
+  static async isShotUsed(key: string): Promise<boolean> {
+    const store = DBManager.getStore();
+    const rs = await store.querySql('SELECT 1 AS f FROM shot_used WHERE key=?', [key]);
+    const hit = rs.goToFirstRow();
+    rs.close();
+    return hit;
+  }
+
+  /** 记下这张截图用过了（txnId 记下它记成了哪一笔，0 表示没记成） */
+  static async markShotUsed(key: string, txnId: number): Promise<void> {
+    const store = DBManager.getStore();
+    await store.executeSql('DELETE FROM shot_used WHERE key=?', [key]);
+    await store.executeSql(
+      'INSERT INTO shot_used(key,used_at,txn_id) VALUES(?,?,?)', [key, Date.now(), txnId]);
+  }
+
+  /** 还没归类的笔数 */  static async pendingCount(): Promise<number> {
     const store = DBManager.getStore();
     const rs = await store.querySql('SELECT COUNT(*) AS c FROM txn WHERE category_id IS NULL');
     let n = 0;

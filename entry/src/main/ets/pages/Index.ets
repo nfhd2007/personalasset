@@ -5,6 +5,7 @@ import { AccountRow, CategoryRow, Direction, ParsedBill, TxnView } from '../data
 import { ShareInbox, IncomingShare } from '../data/ShareInbox';
 import { AutoBook, AutoConfig } from '../data/AutoBook';
 import { QuickCapture } from '../data/QuickCapture';
+import { ShotBank } from '../data/ShotBank';
 
 @Entry
 @Component
@@ -36,6 +37,8 @@ struct Index {
   @State accountIndex: number = 0;
   @State saving: boolean = false;
   @State capturing: boolean = false;
+  // 极速记账：默认关，开了就直接从相册取最近 24 小时的截图认，状态跟着账本存
+  @State fastBook: boolean = false;
 
   // 账户余额校准状态
   @State editingId: number = 0;
@@ -60,6 +63,7 @@ struct Index {
     this.period = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
     this.measureSafeArea();
     this.loadAll();
+    this.loadFastPref();
   }
 
   /** 鸿蒙默认让内容顶到状态栏下面，这里取一次状态栏高度补上 */
@@ -339,6 +343,39 @@ struct Index {
         this.entryAt = d.getTime();
       }
     });
+  }
+
+  /** 读极速记账开关（上次留的状态，和金额隐身不一样，这个会记住） */
+  async loadFastPref(): Promise<void> {
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      await DBManager.init(ctx);
+      this.fastBook = await ShotBank.isFastOn();
+    } catch (err) {
+    }
+  }
+
+  async setFastBook(on: boolean): Promise<void> {
+    this.fastBook = on;
+    try {
+      await ShotBank.setFastOn(on);
+      this.getUIContext().getPromptAction().showToast({
+        message: on ? '极速记账已开：点卡片直接认最近 24 小时的截图' : '极速记账已关：点卡片还是先选来源'
+      });
+    } catch (err) {
+    }
+  }
+
+  /** 点「识别一笔账单」：极速开着就直接去认截图，否则先问从哪儿取 */
+  onCaptureTap(): void {
+    if (this.capturing) {
+      return;
+    }
+    if (this.fastBook) {
+      this.getUIContext().getRouter().pushUrl({ url: 'pages/FastShots' });
+      return;
+    }
+    this.openCaptureMenu();
   }
 
   /** 「记一笔」卡上的识别入口：先选账单从哪儿来 */
@@ -1049,33 +1086,47 @@ struct Index {
       .height(42)
       .borderRadius(21)
       .backgroundColor('#EFF6FF')
+      .onClick(() => {
+        this.onCaptureTap();
+      })
 
       Column({ space: 3 }) {
         Text(this.capturing ? '识别中…' : '识别一笔账单')
           .fontSize(17)
           .fontWeight(FontWeight.Medium)
           .fontColor('#1F2937')
-        Text('从剪贴板、相册或文件取图，本机识别')
+        Text(this.fastBook ? '极速开：点一下认最近 24 小时的截图' : '从剪贴板、相册或文件取图，本机识别')
           .fontSize(11)
-          .fontColor('#9CA3AF')
+          .fontColor(this.fastBook ? '#2563EB' : '#9CA3AF')
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
+      .onClick(() => {
+        this.onCaptureTap();
+      })
 
-      Text(this.capturing ? '···' : '›')
-        .fontSize(17)
-        .fontColor('#2563EB')
+      Row({ space: 6 }) {
+        Text('极速')
+          .fontSize(11)
+          .fontColor(this.fastBook ? '#2563EB' : '#9CA3AF')
+        Toggle({ type: ToggleType.Switch, isOn: this.fastBook })
+          .width(40)
+          .height(24)
+          .selectedColor('#2563EB')
+          .onChange((on: boolean) => {
+            if (on !== this.fastBook) {
+              this.setFastBook(on);
+            }
+          })
+      }
     }
     .width('100%')
     .padding({ left: 14, right: 14, top: 12, bottom: 12 })
     .borderRadius(16)
     .backgroundColor(Color.White)
     .border({ width: 1, color: '#D6E4FF' })
-    .onClick(() => {
-      this.openCaptureMenu();
-    })
   }
 
   @Builder

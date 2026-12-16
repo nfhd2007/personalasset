@@ -17,6 +17,7 @@
     "pages/AutoBook",
     "pages/AutoRules",
     "pages/AutoCapture",
-    "pages/DupClean"
+    "pages/DupClean",
+    "pages/FastShots"
   ]
 }
