@@ -13,6 +13,7 @@ export interface ImportStat {
   total: number;          // 账单里识别到的行数
   inserted: number;       // 实际入库
   duplicated: number;     // 重复跳过
+  merged: number;         // 与手动/识别记过的同一笔合并，没重复入账
   closed: number;         // 关闭/失败跳过
   neutral: number;        // 中性交易（零钱通存取、提现等）跳过
   incomeCents: number;    // 本次入库的收入
@@ -27,7 +28,7 @@ export interface ImportStat {
 export class Importer {
   static async run(txns: ParsedTxn[]): Promise<ImportStat> {
     const stat: ImportStat = {
-      total: txns.length, inserted: 0, duplicated: 0, closed: 0, neutral: 0,
+      total: txns.length, inserted: 0, duplicated: 0, merged: 0, closed: 0, neutral: 0,
       incomeCents: 0, expenseCents: 0, pending: 0, unknownAccount: 0
     };
 
@@ -41,6 +42,9 @@ export class Importer {
 
     await store.beginTransaction();
     try {
+      // 导入前先记下现有最大 id：后面判重只跟「导入前就存在的账」比，
+      // 免得同一张账单里两笔同额交易互相吃掉。
+      const baselineId = await DBManager.maxTxnId();
       for (let i = 0; i < txns.length; i++) {
         const t = txns[i];
         if (t.statusRaw.indexOf('关闭') >= 0 || t.statusRaw.indexOf('失败') >= 0) {
@@ -69,6 +73,23 @@ export class Importer {
         if (accountId === 0) {
           stat.unknownAccount++;
         }
+
+        // 账单里的同一笔，平时可能已经手动记过（或识别过）。
+        // 按「同方向 + 同金额 + 同账户 + 时间在 3 分钟内」认作同一笔，
+        // 只把单号补到原记录上，不再插一行，免得收支和余额被算两次。
+        const twin = await DBManager.findDupTxn(t.direction, t.amountCents, accountId,
+          t.occurredAt, 180000, baselineId);
+        if (twin > 0) {
+          if (t.orderNo !== '') {
+            await store.executeSql(
+              `UPDATE txn SET order_no=?,merchant_no=?,status_raw=?
+                 WHERE id=? AND (order_no IS NULL OR order_no='')`,
+              [t.orderNo, t.merchantNo, t.statusRaw, twin]);
+          }
+          stat.merged++;
+          continue;
+        }
+
         const categoryId = Importer.pickCategory(rules, categories, t, zhuanId, zhuanInId);
         if (categoryId === 0) {
           stat.pending++;

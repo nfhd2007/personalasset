@@ -98,6 +98,12 @@ struct Txns {
     this.loading = false;
   }
 
+  /** 只取时分，让列表上能看出是不是同一时刻记的 */
+  hm(at: number): string {
+    const d = new Date(at);
+    return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+  }
+
   money(cents: number): string {
     if (this.hideAmount) {
       return '***';
@@ -159,7 +165,7 @@ struct Txns {
             .fontColor('#1F2937')
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(`${item.occurredDate} · ${item.categoryName}${item.accountName !== '' ? ' · ' + item.accountName : ''}`)
+          Text(`${item.occurredDate} ${this.hm(item.occurredAt)} · ${item.categoryName}${item.accountName !== '' ? ' · ' + item.accountName : ''}`)
             .fontSize(11)
             .fontColor('#9CA3AF')
             .maxLines(1)

@@ -30,6 +30,8 @@ struct Index {
   @State entryDirection: string = Direction.OUT;
   @State amountText: string = '';
   @State noteText: string = '';
+  // 记一笔的时间：0 表示用「此刻」，补记旧账时点开可以选到秒
+  @State entryAt: number = 0;
   @State categoryIndex: number = 0;
   @State accountIndex: number = 0;
   @State saving: boolean = false;
@@ -162,6 +164,12 @@ struct Index {
     this.drawMini();
   }
 
+  /** 只取时分，首页最近流水上用 */
+  hm(at: number): string {
+    const d = new Date(at);
+    return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+  }
+
   money(cents: number): string {
     if (this.hideAmount) {
       return '***';
@@ -219,7 +227,8 @@ struct Index {
     return opts;
   }
 
-  async save(): Promise<void> {    if (this.saving) {
+  async save(): Promise<void> {
+    if (this.saving) {
       return;
     }
     const amount = Number.parseFloat(this.amountText);
@@ -241,9 +250,15 @@ struct Index {
       const cents = Math.round(amount * 100);
       const catId = cats[Math.min(this.categoryIndex, cats.length - 1)].id;
       const accId = this.accounts[Math.min(this.accountIndex, this.accounts.length - 1)].id;
-      await DBManager.addManualTxn(this.entryDirection, cents, catId, accId, this.noteText, Date.now());
+      const at = this.entryAt > 0 ? this.entryAt : Date.now();
+      const ok = await DBManager.addManualTxn(this.entryDirection, cents, catId, accId, this.noteText, at);
+      if (!ok) {
+        this.getUIContext().getPromptAction().showToast({ message: '刚记过一笔一样的，没重复记' });
+        return;
+      }
       this.amountText = '';
       this.noteText = '';
+      this.entryAt = 0;
       await this.loadAll();
       this.getUIContext().getPromptAction().showToast({ message: '已记一笔' });
     } catch (err) {
@@ -252,6 +267,78 @@ struct Index {
     } finally {
       this.saving = false;
     }
+  }
+
+  /** 记一笔的时间标签：没改过就是「此刻」 */
+  entryAtLabel(): string {
+    if (this.entryAt <= 0) {
+      return '此刻';
+    }
+    const d = new Date(this.entryAt);
+    const mm = (d.getMonth() + 1).toString().padStart(2, '0');
+    const dd = d.getDate().toString().padStart(2, '0');
+    const hh = d.getHours().toString().padStart(2, '0');
+    const mi = d.getMinutes().toString().padStart(2, '0');
+    const ss = d.getSeconds().toString().padStart(2, '0');
+    return `${mm}-${dd} ${hh}:${mi}:${ss}`;
+  }
+
+  /** 点时间标签：先问「现在还是挑时间」，挑时间就依次弹日期、时分秒 */
+  pickEntryAt(): void {
+    this.getUIContext().showAlertDialog({
+      title: '记账时间',
+      message: '默认记成此刻。补记旧账的话，挑成账单上的时间，之后导入账单才不会重复记。',
+      autoCancel: true,
+      primaryButton: {
+        value: '用此刻',
+        action: () => {
+          this.entryAt = 0;
+        }
+      },
+      secondaryButton: {
+        value: '挑时间',
+        action: () => {
+          this.pickEntryDate();
+        }
+      }
+    });
+  }
+
+  private pickEntryDate(): void {
+    const base = this.entryAt > 0 ? new Date(this.entryAt) : new Date();
+    this.getUIContext().showDatePickerDialog({
+      start: new Date(2000, 0, 1),
+      end: new Date(2100, 11, 31),
+      selected: base,
+      onDateAccept: (value: Date) => {
+        this.pickEntryClock(value, base.getHours(), base.getMinutes(), base.getSeconds());
+      }
+    });
+  }
+
+  private pickEntryClock(day: Date, hh: number, mi: number, ss: number): void {
+    const hours: string[] = [];
+    const mins: string[] = [];
+    const secs: string[] = [];
+    for (let i = 0; i < 24; i++) {
+      hours.push(i.toString().padStart(2, '0'));
+    }
+    for (let i = 0; i < 60; i++) {
+      mins.push(i.toString().padStart(2, '0'));
+      secs.push(i.toString().padStart(2, '0'));
+    }
+    this.getUIContext().showTextPickerDialog({
+      range: [hours, mins, secs],
+      selected: [hh, mi, ss],
+      onAccept: (v: TextPickerResult) => {
+        const idx = v.index as number[];
+        if (idx === undefined || idx === null || idx.length < 3) {
+          return;
+        }
+        const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), idx[0], idx[1], idx[2]);
+        this.entryAt = d.getTime();
+      }
+    });
   }
 
   /** 「记一笔」卡上的识别入口：先选账单从哪儿来 */
@@ -998,7 +1085,16 @@ struct Index {
         Text('记一笔')
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
-          .layoutWeight(1)
+        Text(this.entryAt <= 0 ? '此刻 ▾' : `${this.entryAtLabel()} ▾`)
+          .fontSize(12)
+          .fontColor(this.entryAt <= 0 ? '#8C8C8C' : '#2563EB')
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .borderRadius(10)
+          .backgroundColor(this.entryAt <= 0 ? '#F2F3F5' : '#EEF2FF')
+          .onClick(() => {
+            this.pickEntryAt();
+          })
+        Blank()
         Row({ space: 4 }) {
           Text('支出')
             .fontSize(14)
@@ -1080,7 +1176,7 @@ struct Index {
           .fontColor('#1F2937')
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(`${item.occurredDate} · ${item.categoryName}${item.accountName !== '' ? ' · ' + item.accountName : ''}`)
+        Text(`${item.occurredDate} ${this.hm(item.occurredAt)} · ${item.categoryName}${item.accountName !== '' ? ' · ' + item.accountName : ''}`)
           .fontSize(11)
           .fontColor('#9CA3AF')
           .maxLines(1)

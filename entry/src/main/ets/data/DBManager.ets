@@ -165,21 +165,79 @@ export class DBManager {
     return DBManager.store;
   }
 
-  /** 手动记一笔 */
-  static async addManualTxn(direction: string, amountCents: number,
-    categoryId: number, accountId: number, note: string, at: number): Promise<void> {
+  /** 统一时基：时间戳一律截到秒，避免毫秒差让同一笔账比不出相等 */
+  static toSecond(at: number): number {
+    return Math.floor(at / 1000) * 1000;
+  }
+
+  /**
+   * 跨来源判重：同方向 + 同金额 + 时间在窗口内，手动/识别/导入一起查。
+   * 双方都有账户时账户必须一致；账户为空（没识别到）不至于把真重复漏掉。
+   * maxId > 0 时只跟这个 id 之前的记录比，用来把「本次导入刚插进去的行」排除在外。
+   * 命中返回既有的那条流水 id，没命中返回 0。
+   */
+  static async findDupTxn(direction: string, amountCents: number, accountId: number,
+    at: number, windowMs: number, maxId: number = 0): Promise<number> {
     const store = DBManager.getStore();
-    const date = DBManager.formatDate(at);
-    const dedupKey = `MANUAL:${at}:${amountCents}:${Math.floor(Math.random() * 100000)}`;
+    const t = DBManager.toSecond(at);
+    let sql = `SELECT id,account_id FROM txn
+                 WHERE direction=? AND amount_cents=? AND occurred_at BETWEEN ? AND ?`;
+    const args: Array<string | number> = [direction, amountCents, t - windowMs, t + windowMs];
+    if (maxId > 0) {
+      sql += ' AND id <= ?';
+      args.push(maxId);
+    }
+    sql += ' ORDER BY ABS(occurred_at-?) ASC';
+    args.push(t);
+    const rs = await store.querySql(sql, args);
+    let hit = 0;
+    while (rs.goToNextRow()) {
+      const acc = rs.getLong(rs.getColumnIndex('account_id'));
+      if (accountId > 0 && acc > 0 && acc !== accountId) {
+        continue;
+      }
+      hit = rs.getLong(rs.getColumnIndex('id'));
+      break;
+    }
+    rs.close();
+    return hit;
+  }
+
+  /** 当前 txn 表最大 id，导入时用来圈定「本次新增」的边界 */
+  static async maxTxnId(): Promise<number> {
+    const store = DBManager.getStore();
+    const rs = await store.querySql('SELECT IFNULL(MAX(id),0) AS m FROM txn');
+    let m = 0;
+    if (rs.goToFirstRow()) {
+      m = rs.getLong(rs.getColumnIndex('m'));
+    }
+    rs.close();
+    return m;
+  }
+
+  /**
+   * 手动记一笔。
+   * 一分钟内同方向同金额同账户已经记过，就当重复不再落库，返回 false。
+   */
+  static async addManualTxn(direction: string, amountCents: number,
+    categoryId: number, accountId: number, note: string, at: number): Promise<boolean> {
+    const store = DBManager.getStore();
+    const atSec = DBManager.toSecond(at);
+    if (await DBManager.findDupTxn(direction, amountCents, accountId, atSec, 60000) > 0) {
+      return false;
+    }
+    const date = DBManager.formatDate(atSec);
+    const dedupKey = `MANUAL:${atSec}:${amountCents}:${Math.floor(Math.random() * 100000)}`;
     await store.executeSql(
       `INSERT INTO txn(occurred_at,occurred_date,direction,amount_cents,discount_cents,
         category_id,account_id,peer,desc,source,order_no,merchant_no,status_raw,
         dedup_key,note,is_transfer,created_at)
        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [at, date, direction, amountCents, 0, categoryId, accountId, '', '',
+      [atSec, date, direction, amountCents, 0, categoryId, accountId, '', '',
         'MANUAL', '', '', '', dedupKey, note, 0, Date.now()]
     );
     await DBManager.applyToBalance(accountId, direction, amountCents);
+    return true;
   }
 
   /** 余额随流水变化（正的进，负的出） */
@@ -1497,28 +1555,25 @@ export class DBManager {
 
   /**
    * 把识别出来的账单落库。
-   * source 记 AUTO，与手动记一样联动账户余额；2 分钟内同商户同金额视为重复，返回 false。
+   * source 记 AUTO，与手动记一样联动账户余额；
+   * 两分钟内同方向同金额同账户（不分来源）已经记过，就当重复，返回 false。
    */
   static async addAutoTxn(direction: string, amountCents: number, categoryId: number,
     accountId: number, peer: string, note: string, at: number, engine: string): Promise<boolean> {
     const store = DBManager.getStore();
-    const rs = await store.querySql(
-      `SELECT id FROM txn WHERE source='AUTO' AND direction=? AND amount_cents=?
-         AND peer=? AND ABS(occurred_at-?) < 120000`, [direction, amountCents, peer, at]);
-    const dup = rs.rowCount > 0;
-    rs.close();
-    if (dup) {
+    const atSec = DBManager.toSecond(at);
+    if (await DBManager.findDupTxn(direction, amountCents, accountId, atSec, 120000) > 0) {
       return false;
     }
-    const date = DBManager.formatDate(at);
-    const dedupKey = `AUTO:${at}:${amountCents}:${peer}:${Math.floor(Math.random() * 100000)}`;
+    const date = DBManager.formatDate(atSec);
+    const dedupKey = `AUTO:${atSec}:${amountCents}:${peer}:${Math.floor(Math.random() * 100000)}`;
     const noteText = note !== '' ? note : `自动识别（${engine}）`;
     await store.executeSql(
       `INSERT INTO txn(occurred_at,occurred_date,direction,amount_cents,discount_cents,
         category_id,account_id,peer,desc,source,order_no,merchant_no,status_raw,
         dedup_key,note,is_transfer,created_at)
        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [at, date, direction, amountCents, 0, categoryId > 0 ? categoryId : null,
+      [atSec, date, direction, amountCents, 0, categoryId > 0 ? categoryId : null,
         accountId > 0 ? accountId : null, peer, '', 'AUTO', '', '', '',
         dedupKey, noteText, 0, Date.now()]
     );

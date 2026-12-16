@@ -324,6 +324,7 @@ struct ImportPage {
         .width('100%').padding({ bottom: 6 })
       this.statLine('新增流水', `${stat.inserted} 笔`, '#1F2937')
       this.statLine('重复跳过', `${stat.duplicated} 笔`, '#9CA3AF')
+      this.statLine('与已记的合并', `${stat.merged} 笔`, stat.merged > 0 ? '#2563EB' : '#9CA3AF')
       this.statLine('关闭/失败跳过', `${stat.closed} 笔`, '#9CA3AF')
       this.statLine('中性交易跳过', `${stat.neutral} 笔`, '#9CA3AF')
       this.statLine('入账支出', this.money(stat.expenseCents), '#E5484D')

@@ -341,9 +341,13 @@ struct AutoCapturePage {
     const accId = this.accIndex === 0 ? 0 : this.accs[this.accIndex - 1].id;
     let at = this.parsedAt;
     if (at <= 0) {
+      // 账单上没抓到时间，退到当天中午
       at = DBManager.dateMs(this.dateStr.trim()) + 12 * 3600000;
     } else if (DBManager.formatDate(at) !== this.dateStr.trim()) {
-      at = DBManager.dateMs(this.dateStr.trim()) + 12 * 3600000;
+      // 用户改了日期：保留账单原来的时分秒，只换日子
+      const src = new Date(at);
+      at = DBManager.dateMs(this.dateStr.trim())
+        + src.getHours() * 3600000 + src.getMinutes() * 60000 + src.getSeconds() * 1000;
     }
     try {
       const ok = await DBManager.addAutoTxn(this.dir, cents, catId, accId,
@@ -351,7 +355,7 @@ struct AutoCapturePage {
         this.engine !== '' ? this.engine : '本地规则');
       if (!ok) {
         this.busy = false;
-        this.getUIContext().getPromptAction().showToast({ message: '两分钟内识到过同样的账单，没重复记' });
+        this.getUIContext().getPromptAction().showToast({ message: '两分钟内记过一笔一样的，没重复记' });
         return;
       }
       this.saved = true;
