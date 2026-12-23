@@ -3,7 +3,7 @@
 ![Release](https://img.shields.io/github/v/release/nfhd2007/personalasset?label=release)
 ![Platform](https://img.shields.io/badge/platform-HarmonyOS-000000)
 ![API](https://img.shields.io/badge/API-26-1f6feb)
-![License](https://img.shields.io/badge/license-MIT-green)
+![License](https://img.shields.io/badge/license-MITNC--1.0-blue)
 
 一个只跑在自己手机里的 HarmonyOS 记账应用。数据落在设备端的关系型数据库，不联网、不上传、没有账号，也没有广告和会员墙。
 
@@ -284,7 +284,7 @@ GitHub 上鸿蒙记账 App 已有二三十个（搜 `harmonyos 记账` 约 30 �
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。随便用、改、商用，保留版权声明即可。
+代码部分采用 MITNC-1.0（MIT + NO CLAUDE）协议，见 [LICENSE](LICENSE)。
 
 ## 免责
 
